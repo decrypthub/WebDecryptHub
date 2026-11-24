@@ -80,6 +80,7 @@ if (command === '--version' || command === 'version') {
     dataDir,
     kernelDir,
     desktop: argv.includes('--desktop'),
+    isolatedSession: argv.includes('--isolated'),
     options: {
       kernel: value('browser', 'cloak'),
       chromePath: value('executable', ''),
@@ -140,6 +141,7 @@ if (command === '--version' || command === 'version') {
     process.exit(0);
   };
   process.stdin.on('end', close);
+  process.stdin.on('close', close);
   process.on('SIGTERM', close);
   process.on('SIGINT', close);
   const parent = process.ppid,
@@ -153,5 +155,5 @@ if (command === '--version' || command === 'version') {
   watch.unref();
 } else
   console.log(
-    'WebDecryptHub\n  wdh mcp [--root folder] [--browser cloak|system] [--headless]\n  wdh status --json [--browser system|cloak]\n  wdh tools --json [--group debugger]\n  wdh kernel install cloak|bundled [--tag version]\n  wdh doctor\nBrowser binaries are downloaded separately from their official source.',
+    'WebDecryptHub\n  wdh mcp [--root folder] [--browser cloak|system] [--headless] [--isolated]\n  wdh status --json [--browser system|cloak]\n  wdh tools --json [--group debugger]\n  wdh kernel install cloak|bundled [--tag version]\n  wdh doctor\nBrowser binaries are downloaded separately from their official source.',
   );

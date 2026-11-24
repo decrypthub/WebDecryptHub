@@ -11,7 +11,8 @@ import { ANTIDEBUG_TOOLS } from './antidebug.mjs';
 import * as chrome from './chrome.mjs';
 import * as kernels from './kernels.mjs';
 import { detail, readBody, shortUrl, summary, toHar } from './har.mjs';
-import { resolveIn } from './paths.mjs';
+import { atomicJson, resolveIn } from './paths.mjs';
+import { isProcessOwnerAlive } from './proctree.mjs';
 import { prepareBrowserDistribution } from './windows-runtime.mjs';
 import { RESET_TOOLS } from './resettools.mjs';
 
@@ -103,17 +104,60 @@ export function describeTools(debuggerTools = []) {
 
 export const API_VERSION = 1;
 export const VERSION = metadata.version;
+
+export function pruneDeadSessions(sessionsRoot, { isAlive = isProcessOwnerAlive } = {}) {
+  let entries = [];
+  try { entries = fs.readdirSync(sessionsRoot, { withFileTypes: true }); } catch { return; }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !/^agent-\d+-/.test(entry.name)) continue;
+    const dir = path.join(sessionsRoot, entry.name);
+    let owner = null;
+    try {
+      owner = JSON.parse(fs.readFileSync(path.join(dir, '.wdh-owner.json'), 'utf8'));
+    } catch {
+      try {
+        if (Date.now() - fs.statSync(dir).mtimeMs > 600_000)
+          fs.rmSync(dir, { recursive: true, force: true });
+      } catch {}
+      continue;
+    }
+    if (!isAlive(owner)) {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+    }
+  }
+}
+
 export class WebRuntime {
   #captureGeneration = crypto.randomUUID();
 
-  constructor({ root, dataDir, kernelDir = dataDir, desktop = false, options = {} }) {
+  constructor({ root, dataDir, kernelDir = dataDir, desktop = false, isolatedSession = false, options = {} }) {
     this.root = path.resolve(root);
-    this.dataDir = path.resolve(dataDir);
+    const baseDataDir = path.resolve(dataDir);
     this.kernelDir = path.resolve(kernelDir);
     this.desktop = desktop;
     fs.mkdirSync(this.root, { recursive: true });
-    fs.mkdirSync(this.dataDir, { recursive: true });
+    fs.mkdirSync(baseDataDir, { recursive: true });
     resolveIn(this.root, '.');
+    if (isolatedSession) {
+      const sessionsRoot = path.join(baseDataDir, 'sessions');
+      fs.mkdirSync(sessionsRoot, { recursive: true });
+      pruneDeadSessions(sessionsRoot);
+      this.sessionDir = fs.mkdtempSync(path.join(sessionsRoot, `agent-${process.pid}-`));
+      atomicJson(path.join(this.sessionDir, '.wdh-owner.json'), {
+        pid: process.pid,
+        execPath: process.execPath,
+        startedAt: Date.now(),
+      });
+      this.dataDir = path.join(this.sessionDir, 'data');
+      this.defaultProfileDir = path.join(this.sessionDir, 'profile');
+      this.debuggerDir = path.join(this.sessionDir, 'debugger');
+    } else {
+      this.sessionDir = null;
+      this.dataDir = baseDataDir;
+      this.defaultProfileDir = path.join(this.dataDir, 'profile');
+      this.debuggerDir = path.join(this.dataDir, '.debugger');
+    }
+    fs.mkdirSync(this.dataDir, { recursive: true });
     this.options = { kernel: 'cloak', headless: false, embed: false, isolated: false, ...options };
     this.browser = new BrowserManager();
     this.listeners = new Set();
@@ -157,7 +201,7 @@ export class WebRuntime {
     await this.browser.launch({
       executablePath: executable.path,
       headless: config.headless,
-      profileDir: config.profileDir || path.join(this.dataDir, 'profile'),
+      profileDir: config.profileDir || this.defaultProfileDir,
       isolated: config.isolated,
       projectDir: this.dataDir,
       proxy: config.proxy,
@@ -179,7 +223,7 @@ export class WebRuntime {
     await this.mcp.start({
       cdpPort: this.browser.cdpPort,
       allowedRoot: this.root,
-      runtimeDir: path.join(this.dataDir, '.debugger'),
+      runtimeDir: this.debuggerDir,
     });
   }
   async bindTarget() {
@@ -416,5 +460,12 @@ export class WebRuntime {
   async close() {
     await this.mcp.stop();
     await this.browser.close();
+    const sessionDir = this.sessionDir;
+    this.sessionDir = null;
+    if (sessionDir) {
+      await fs.promises
+        .rm(sessionDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+        .catch(() => {});
+    }
   }
 }

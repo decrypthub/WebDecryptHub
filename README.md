@@ -21,13 +21,16 @@ MCP 客户端配置（将路径替换为实际绝对路径）：
   "mcpServers": {
     "wdh": {
       "command": "node",
-      "args": ["/absolute/WebDecryptHub/src/cli.mjs", "mcp", "--browser", "system", "--root", "/absolute/workspace", "--data-dir", "/absolute/wdh-data"]
+      "args": ["/absolute/WebDecryptHub/src/cli.mjs", "mcp", "--browser", "system", "--isolated"]
     }
   }
 }
 ```
 
-默认 browser 为 cloak。使用系统浏览器时请明确指定 `--browser system`。自定义内核使用 `--browser custom --executable <绝对路径>`，无头模式加 `--headless`。不同 MCP 实例应使用不同 data-dir，避免争用同一个持久化浏览器 Profile。
+默认 browser 为 cloak。使用系统浏览器时请明确指定 `--browser system`。自定义内核使用 `--browser custom --executable <绝对路径>`，无头模式加 `--headless`。
+
+- **多 Agent 并行（推荐）**：加 `--isolated`，并省略固定 `--root`（默认取各 Agent 启动时的当前工作目录）。每个 MCP 进程会自动在 `data-dir/sessions/` 下创建独立的浏览器 Profile、抓包与调试目录，退出时自动回收，同时共享 `kernel-dir`（默认即顶层 `data-dir`）中已安装的内核。
+- **单实例持久化登录态**：去掉 `--isolated` 并指定 `--data-dir /absolute/wdh-data`；同一持久化目录在同一时间只允许一个 WDH 进程使用。
 
 安装 CloakBrowser：
 

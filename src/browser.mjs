@@ -7,7 +7,7 @@ import {EventEmitter} from 'node:events';
 import { NetCapture, MAX_RECORDS } from './netcap.mjs';
 import { summary } from './har.mjs';
 import { Injector } from './inject.mjs';
-import { isLaunchedChrome, killPidTree, readProcessIdentity } from './proctree.mjs';
+import { isLaunchedChrome, isProcessOwnerAlive, killPidTree, readProcessIdentity } from './proctree.mjs';
 import { normalizeTargetUrl } from './url.mjs';
 import { requireNormalExecutable } from './windows-runtime.mjs';
 
@@ -45,6 +45,56 @@ export async function closeLaunchedBrowser(ctx, {
   }
   try { kill(chromePid, platform); } catch {}
   return { killed: true, reason: 'hung' };
+}
+
+export function acquireProfileLock(dir, { isAlive = isProcessOwnerAlive } = {}) {
+  fs.mkdirSync(dir, { recursive: true });
+  const lockFile = path.join(dir, '.wdh-lock.json');
+  const token = crypto.randomUUID();
+  const payload = JSON.stringify({
+    pid: process.pid,
+    execPath: process.execPath,
+    token,
+    startedAt: Date.now(),
+  });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fd = fs.openSync(lockFile, 'wx', 0o600);
+      try {
+        fs.writeFileSync(fd, payload);
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        try {
+          const cur = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
+          if (cur?.token === token) fs.rmSync(lockFile, { force: true });
+        } catch {}
+      };
+    } catch (e) {
+      if (e?.code !== 'EEXIST') throw e;
+      let owner = null;
+      let emptyStale = false;
+      try {
+        const raw = fs.readFileSync(lockFile, 'utf8');
+        if (raw.trim()) owner = JSON.parse(raw);
+        else emptyStale = Date.now() - fs.statSync(lockFile).mtimeMs > 10000;
+      } catch {}
+      if (attempt === 0 && (emptyStale || (owner && !isAlive(owner)))) {
+        try { fs.rmSync(lockFile, { force: true }); } catch {}
+        continue;
+      }
+      const pidText = owner?.pid ? `（PID ${owner.pid}）` : '';
+      throw new Error(
+        `浏览器 Profile 正在被另一个 WDH 进程${pidText}使用：${dir}。多 Agent 并行请在启动参数中添加 --isolated，或指定不同的 --data-dir。`,
+      );
+    }
+  }
+  throw new Error(`无法获取浏览器 Profile 锁：${dir}`);
 }
 
 class BrowserManager extends EventEmitter {
@@ -118,9 +168,11 @@ class BrowserManager extends EventEmitter {
     if (isolated) { const root = path.join(projectDir, '.browser-profiles'); fs.mkdirSync(root, { recursive: true }); dir = fs.mkdtempSync(path.join(root, 'profile-')); }
     this.tmpProfile = isolated ? dir : null;
     fs.mkdirSync(dir, { recursive: true });
+    const releaseLock = acquireProfileLock(dir);
+    this._releaseProfileLock = releaseLock;
     try { fs.rmSync(path.join(dir, 'DevToolsActivePort'), { force: true }); } catch {}
     try { this.context = await chromium.launchPersistentContext(dir, { ...opts, timeout: 30000 }); }
-    catch (e) { this.emit('status', this.status()); throw new Error('浏览器启动失败（' + executablePath + '）：' + e.message); }
+    catch (e) { this._releaseProfileLock = null; releaseLock(); this.emit('status', this.status()); throw new Error('浏览器启动失败（' + executablePath + '）：' + e.message); }
     this.profileDir = dir;
     // 读取 DevToolsActivePort
     const portFile = path.join(dir, 'DevToolsActivePort');
@@ -407,18 +459,23 @@ class BrowserManager extends EventEmitter {
     const ctx = this.context; this.context = null;
     this.pages = []; this.activePage = null; this.cdpPort = null;
     const chrome = this.chromePid; this.chromePid = null;
-    if (ctx) {
-      const outcome = await closeLaunchedBrowser(ctx, {
-        chromePid: chrome,
-        chromeExe: this.chromeExe,
-        profileDir: this.profileDir,
-        timeoutMs: this.chromeCloseTimeoutMs,
-        readIdentity: this.readBrowserIdentity,
-        kill: this.killBrowserTree,
-      });
-      if (outcome.reason === 'identity-mismatch') {
-        this.emit('log', '关闭浏览器超时，但该 PID 已不是本次启动的 Chrome，已跳过强制结束');
+    const releaseLock = this._releaseProfileLock; this._releaseProfileLock = null;
+    try {
+      if (ctx) {
+        const outcome = await closeLaunchedBrowser(ctx, {
+          chromePid: chrome,
+          chromeExe: this.chromeExe,
+          profileDir: this.profileDir,
+          timeoutMs: this.chromeCloseTimeoutMs,
+          readIdentity: this.readBrowserIdentity,
+          kill: this.killBrowserTree,
+        });
+        if (outcome.reason === 'identity-mismatch') {
+          this.emit('log', '关闭浏览器超时，但该 PID 已不是本次启动的 Chrome，已跳过强制结束');
+        }
       }
+    } finally {
+      releaseLock?.();
     }
     const tmp = this.tmpProfile; this.tmpProfile = null;
     if (tmp) setTimeout(() => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} }, 1500);
