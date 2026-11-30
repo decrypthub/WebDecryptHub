@@ -8,3 +8,7 @@
 - Maintain cancellation, stale target checks, owned process cleanup and atomic kernel activation. Never kill by global process name or weaken Chromium sandbox to make launch succeed.
 - Run npm test and the independent DecryptHub integration check for protocol/lifecycle changes. Real browser tests do not replace native desktop embedding/DPI/IME acceptance.
 - No browser binaries, captures, credentials or node_modules in Git. Build component packages with production dependencies only, retaining licenses and SHA-256 entries. Signed remote distribution is separate from explicit local developer installation.
+
+## Repository memory (read first)
+
+When working in this workspace (`X:/Project/github/DecryptHub-all`), read the repository-root `MEMORY.md` before starting work. It is a local pointer to the workspace memory ledger `memory/repos/wdh/MEMORY.md`; write repository-scoped conclusions back to that ledger. Memory rules: workspace `.cursor/rules/agent-learning.mdc`.
