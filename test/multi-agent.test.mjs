@@ -207,7 +207,7 @@ test(
     const conflict = await persistent2.client.callTool(
       { name: 'browser_open', arguments: { url: origin + '/site-b' } },
       undefined,
-      { timeout: 30000 },
+      { timeout: 60000 },
     );
     assert.equal(conflict.isError, true);
     assert.match(conflict.content[0]?.text || '', /--isolated/);

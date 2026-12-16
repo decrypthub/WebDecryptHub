@@ -81,6 +81,8 @@ test(
       await client.close().catch(() => {});
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
+      await delay(300);
+      fs.rmSync(fixture, { recursive: true, force: true });
     });
     await client.connect(transport);
     const call = async (name, args = {}) => {

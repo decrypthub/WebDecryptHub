@@ -1,6 +1,6 @@
 {
   "name": "@decrypthub/wdh",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "license": "MIT",
   "description": "Standalone browser analysis MCP runtime with optional CloakBrowser",
@@ -39,6 +39,8 @@
   },
   "files": [
     "src",
+    "!src/vendor/core-build/tests",
+    "!src/vendor/core-build/scripts",
     "component.json",
     "README.md",
     "LICENSE",

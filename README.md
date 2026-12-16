@@ -1,6 +1,6 @@
 # WebDecryptHub (WDH)
 
-独立的浏览器分析 MCP / CLI，作为 [DecryptHub](https://github.com/decrypthub/DecryptHub) 的可选 Web 组件，也可接入其他支持 stdio MCP 的 Agent。
+面向 AI Agent 的独立浏览器取证与逆向分析 MCP / CLI 运行时——将浏览器控制、全量抓包、请求发起栈、脚本源码检索、真实断点调试、指纹与反调试观测等能力完整交给 AI Agent。可作为 [DecryptHub](https://github.com/decrypthub/DecryptHub) 的官方 Web 组件，也可直接接入任何支持 stdio MCP 的 Agent 客户端。
 
 WDH = 可替换 Chromium 内核（可选 CloakBrowser）+ 浏览器控制/抓包/调试能力 + MCP。Harness、模型配置、会话历史和桌面窗口由 DecryptHub 单独维护。
 

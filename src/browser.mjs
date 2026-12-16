@@ -134,54 +134,73 @@ class BrowserManager extends EventEmitter {
   }
 
   async launch({ executablePath, headless, profileDir, isolated, projectDir, proxy, embed, dock }) {
-    if (executablePath) await requireNormalExecutable(executablePath);
-    await this.close();
-    this.projectDir = projectDir;
-    this.net.setDir(projectDir);
-    fs.mkdirSync(path.join(projectDir, 'scripts'), { recursive: true });
-    const { chromium } = await import('@zhizhuodemao/patchright');
-    const args = ['--test-type', '--hide-crash-restore-bubble', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'];
-    this.headless = !!headless;
-    const vw = this.fit?.width || 1366, vh = this.fit?.height || 850;
-    if (headless) args.push(`--window-size=${vw},${vh}`);
-    // 伪嵌入：先放到屏幕外，等宿主用 CDP 把窗口停靠到面板矩形，避免闪一下。
-    this.dock = !!dock && !headless;
-    if (this.dock) args.push('--window-position=-32000,-32000', `--window-size=${vw},${vh}`, '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding');
-    // Windows 嵌入模式：窗口先放到屏幕外（不闪现），等 Rust 侧 SetParent 进主窗口后再显示；
-    // 被遮挡/隐藏的会话也要持续渲染（回落 screencast 时仍有画面）
-    this.embed = !!embed && !headless; this.embedFailed = false; this.chromePid = null;
-    this.chromeExe = executablePath || '';
-    if (this.embed) args.push('--window-position=-32000,-32000', `--window-size=${vw},${vh + 88}`, '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding');
-    if (this.embed && process.platform === 'linux' && process.env.WAYLAND_DISPLAY) args.push('--ozone-platform=x11');
-    // 无头：按面板的 devicePixelRatio 渲染，screencast 帧为设备像素，画面清晰
-    const dsf = headless && this.dpr > 1 ? this.dpr : undefined;
-    const opts = { executablePath, headless, args, viewport: headless ? { width: vw, height: vh } : null, ...(dsf ? { deviceScaleFactor: dsf } : {}), ignoreHTTPSErrors: true, chromiumSandbox: process.platform !== 'linux' || !!process.env.JSRA_SANDBOX };
-    if (proxy) opts.proxy = { server: proxy };
-    // Playwright 默认在本机临时目录建 playwright-artifacts-*，有两个问题：
-    //  1) 打包后的 sidecar（bun 编译产物）在那里会 EPERM，等于开不了浏览器；
-    //  2) 每启一次浏览器就在 %TEMP% 留一个目录（本机已积了 40 多个）。
-    // 显式指到会话目录下，两个问题都没有，而且产物跟着会话一起清。
-    opts.artifactsDir = path.join(projectDir, '.artifacts');
-    try { fs.mkdirSync(opts.artifactsDir, { recursive: true }); } catch {}
-    let dir = profileDir;
-    // Keep browser state inside this chat, independent of the host TEMP ACLs.
-    if (isolated) { const root = path.join(projectDir, '.browser-profiles'); fs.mkdirSync(root, { recursive: true }); dir = fs.mkdtempSync(path.join(root, 'profile-')); }
-    this.tmpProfile = isolated ? dir : null;
-    fs.mkdirSync(dir, { recursive: true });
-    const releaseLock = acquireProfileLock(dir);
-    this._releaseProfileLock = releaseLock;
-    try { fs.rmSync(path.join(dir, 'DevToolsActivePort'), { force: true }); } catch {}
-    try { this.context = await chromium.launchPersistentContext(dir, { ...opts, timeout: 30000 }); }
-    catch (e) { this._releaseProfileLock = null; releaseLock(); this.emit('status', this.status()); throw new Error('浏览器启动失败（' + executablePath + '）：' + e.message); }
-    this.profileDir = dir;
+    // 首次启动非隔离 Profile 时先抢锁，避免被占用的目录白等 Windows 完整性 PowerShell 检查。
+    let preLock = null;
+    if (!this.running && !isolated && profileDir) preLock = acquireProfileLock(profileDir);
+    let releaseLock = null;
+    try {
+      if (executablePath) await requireNormalExecutable(executablePath);
+      await this.close();
+      this.projectDir = projectDir;
+      this.net.setDir(projectDir);
+      fs.mkdirSync(path.join(projectDir, 'scripts'), { recursive: true });
+      const { chromium } = await import('@zhizhuodemao/patchright');
+      const args = ['--test-type', '--hide-crash-restore-bubble', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'];
+      this.headless = !!headless;
+      const vw = this.fit?.width || 1366, vh = this.fit?.height || 850;
+      if (headless) args.push(`--window-size=${vw},${vh}`);
+      // 伪嵌入：先放到屏幕外，等宿主用 CDP 把窗口停靠到面板矩形，避免闪一下。
+      this.dock = !!dock && !headless;
+      if (this.dock) args.push('--window-position=-32000,-32000', `--window-size=${vw},${vh}`, '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding');
+      // Windows 嵌入模式：窗口先放到屏幕外（不闪现），等 Rust 侧 SetParent 进主窗口后再显示；
+      // 被遮挡/隐藏的会话也要持续渲染（回落 screencast 时仍有画面）
+      this.embed = !!embed && !headless; this.embedFailed = false; this.chromePid = null;
+      this.chromeExe = executablePath || '';
+      if (this.embed) args.push('--window-position=-32000,-32000', `--window-size=${vw},${vh + 88}`, '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding');
+      if (this.embed && process.platform === 'linux' && process.env.WAYLAND_DISPLAY) args.push('--ozone-platform=x11');
+      // 无头：按面板的 devicePixelRatio 渲染，screencast 帧为设备像素，画面清晰
+      const dsf = headless && this.dpr > 1 ? this.dpr : undefined;
+      const opts = { executablePath, headless, args, viewport: headless ? { width: vw, height: vh } : null, ...(dsf ? { deviceScaleFactor: dsf } : {}), ignoreHTTPSErrors: true, chromiumSandbox: process.platform !== 'linux' || !!process.env.JSRA_SANDBOX };
+      if (proxy) opts.proxy = { server: proxy };
+      // Playwright 默认在本机临时目录建 playwright-artifacts-*，有两个问题：
+      //  1) 打包后的 sidecar（bun 编译产物）在那里会 EPERM，等于开不了浏览器；
+      //  2) 每启一次浏览器就在 %TEMP% 留一个目录（本机已积了 40 多个）。
+      // 显式指到会话目录下，两个问题都没有，而且产物跟着会话一起清。
+      opts.artifactsDir = path.join(projectDir, '.artifacts');
+      try { fs.mkdirSync(opts.artifactsDir, { recursive: true }); } catch {}
+      let dir = profileDir;
+      // Keep browser state inside this chat, independent of the host TEMP ACLs.
+      if (isolated) { const root = path.join(projectDir, '.browser-profiles'); fs.mkdirSync(root, { recursive: true }); dir = fs.mkdtempSync(path.join(root, 'profile-')); }
+      this.tmpProfile = isolated ? dir : null;
+      fs.mkdirSync(dir, { recursive: true });
+      releaseLock = preLock || acquireProfileLock(dir);
+      preLock = null;
+      this._releaseProfileLock = releaseLock;
+      try { fs.rmSync(path.join(dir, 'DevToolsActivePort'), { force: true }); } catch {}
+      try { this.context = await chromium.launchPersistentContext(dir, { ...opts, timeout: 60000 }); }
+      catch (e) { this._releaseProfileLock = null; releaseLock(); this.emit('status', this.status()); throw new Error('浏览器启动失败（' + executablePath + '）：' + e.message); }
+      this.profileDir = dir;
+    } catch (e) {
+      if (preLock) preLock();
+      throw e;
+    }
+    const currentCtx = this.context;
+    const activeLock = releaseLock;
+    currentCtx.on('close', () => {
+      if (this.context === currentCtx) this.context = null;
+      if (this._releaseProfileLock === activeLock) {
+        this._releaseProfileLock = null;
+        activeLock();
+      }
+      this.emit('closed');
+    });
     // 读取 DevToolsActivePort
-    const portFile = path.join(dir, 'DevToolsActivePort');
+    const portFile = path.join(this.profileDir, 'DevToolsActivePort');
     for (let i = 0; i < 100 && !fs.existsSync(portFile); i++) await new Promise(r => setTimeout(r, 100));
     this.cdpPort = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
     this.chromePid = await browserPid(this.cdpPort).catch(e => { this.emit('log', '获取 Chrome PID 失败：' + e.message); return null; });
     if (this.embed && !this.chromePid) this.embedFailed = true;
     this.context.on('page', p => { this._addPage(p); if (this.headless && this.fit) p.setViewportSize(this.fit).catch(() => {}); else if (this.fit) setTimeout(() => this._fitHeadedWindow(p), 300); });
-    this.context.on('close', () => { this.context = null; this.emit('closed'); });
     for (const p of this.context.pages()) this._addPage(p);
     if (!this.pages.length) await this.context.newPage();
     await Promise.all(this.pages.map(p => this.captureReady?.get(p)));

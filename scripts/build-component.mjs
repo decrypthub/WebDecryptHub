@@ -14,19 +14,25 @@ const destination = path.join(
 );
 fs.mkdirSync(destination, { recursive: true });
 const files = [];
+const SKIP_RELATIVE = new Set([
+  'src/vendor/core-build/tests',
+  'src/vendor/core-build/scripts',
+]);
 function copy(source, target, relative) {
+  const normalized = relative.replaceAll('\\', '/');
+  if (SKIP_RELATIVE.has(normalized)) return;
   const stat = fs.lstatSync(source);
   if (stat.isSymbolicLink()) throw Error('Refusing component source link: ' + relative);
   if (stat.isDirectory()) {
     fs.mkdirSync(target, { recursive: true });
     for (const name of fs.readdirSync(source))
       if (!['.bin', '.cache'].includes(name))
-        copy(path.join(source, name), path.join(target, name), relative + '/' + name);
+        copy(path.join(source, name), path.join(target, name), normalized + '/' + name);
   } else {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(source, target);
     files.push({
-      path: relative.replaceAll('\\', '/'),
+      path: normalized,
       size: stat.size,
       sha256: crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex'),
     });
