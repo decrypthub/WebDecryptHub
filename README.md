@@ -11,10 +11,13 @@ WDH = 可替换 Chromium 内核（可选 CloakBrowser）+ 浏览器控制/抓包
 ```sh
 npm ci --ignore-scripts
 node src/cli.mjs doctor
-node src/cli.mjs mcp --browser system --root /absolute/workspace
+# 一键生成 Claude Code / Codex / Cursor / 通用 MCP 配置（自动识别本机内核）
+node src/cli.mjs mcp-config --isolated
+node src/cli.mjs mcp-config --client claude --isolated
+node src/cli.mjs mcp-config --client codex --isolated
 ```
 
-MCP 客户端配置（将路径替换为实际绝对路径）：
+通用 MCP 客户端配置示例（可直接用 `wdh mcp-config --isolated` 生成当前机器的精确路径）：
 
 ```json
 {
@@ -27,16 +30,30 @@ MCP 客户端配置（将路径替换为实际绝对路径）：
 }
 ```
 
-默认 browser 为 cloak。使用系统浏览器时请明确指定 `--browser system`。自定义内核使用 `--browser custom --executable <绝对路径>`，无头模式加 `--headless`。
+默认 browser 为 cloak。使用系统浏览器时请明确指定 `--browser system`。自定义内核使用 `--browser custom --executable <绝对路径>`，无头模式加 `--headless`。所有选项均支持 `--key value` 与 `--key=value`，拼写错误会直接提示正确参数名。
 
 - **多 Agent 并行（推荐）**：加 `--isolated`，并省略固定 `--root`（默认取各 Agent 启动时的当前工作目录）。每个 MCP 进程会自动在 `data-dir/sessions/` 下创建独立的浏览器 Profile、抓包与调试目录，退出时自动回收，同时共享 `kernel-dir`（默认即顶层 `data-dir`）中已安装的内核。
 - **单实例持久化登录态**：去掉 `--isolated` 并指定 `--data-dir /absolute/wdh-data`；同一持久化目录在同一时间只允许一个 WDH 进程使用。
 
-安装 CloakBrowser：
+## 命令行参考（独立 CLI）
+
+| 命令 | 用途 |
+|---|---|
+| `wdh mcp [选项]` | 启动 stdio MCP 服务，将浏览器取证与逆向分析能力交给 AI Agent |
+| `wdh mcp-config [--client generic\|claude\|codex\|cursor] [--isolated]` | 生成可直接粘贴/执行的 Agent 接入配置（纯离线、无副作用） |
+| `wdh doctor [--check-update]` | 诊断 Node 环境、安装形态、内核状态与更新信息 |
+| `wdh kernel status \| install <cloak\|bundled> \| probe \| remove bundled` | 查看、下载、启动实测或移除浏览器内核 |
+| `wdh update [--check] [--json]` | 检查官方 GitHub Releases 新版本（支持 403/429 网页备用通道与 24h 缓存） |
+| `wdh update --apply --to <目标目录>` | 下载当前平台官方组件包，校验 ZIP 与逐文件 SHA-256 后原子部署 |
+| `wdh status --json [--browser system\|cloak]` | 离线探测内核与状态（不启动浏览器） |
+| `wdh tools --json [--group debugger]` | 离线导出默认工具与调试器工具参数 Schema |
+
+安装并实测 CloakBrowser 内核：
 
 ```sh
 node src/cli.mjs kernel install cloak
-node src/cli.mjs mcp --browser cloak --root /absolute/workspace
+node src/cli.mjs kernel probe --browser cloak
+node src/cli.mjs mcp --browser cloak --isolated
 ```
 
 内核下载遵循官方 Release 和独立二进制条款；WDH 源码及组件包不附带 Cloak 或 Chromium 二进制。

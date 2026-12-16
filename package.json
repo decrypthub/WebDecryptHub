@@ -1,9 +1,21 @@
 {
   "name": "@decrypthub/wdh",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "license": "MIT",
-  "description": "Standalone browser analysis MCP runtime with optional CloakBrowser",
+  "description": "Standalone browser forensics and reverse-engineering MCP/CLI runtime for AI Agents",
+  "keywords": [
+    "mcp",
+    "ai-agent",
+    "browser",
+    "cdp",
+    "reverse-engineering",
+    "forensics",
+    "debugger"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
     "wdh": "src/cli.mjs"
   },
