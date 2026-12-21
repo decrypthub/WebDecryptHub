@@ -11,4 +11,4 @@
 
 ## Repository memory (read first)
 
-When working in this workspace (`X:/Project/github/DecryptHub-all`), read the repository-root `MEMORY.md` before starting work. It is a local pointer to the workspace memory ledger `memory/repos/wdh/MEMORY.md`; write repository-scoped conclusions back to that ledger. Memory rules: workspace `.cursor/rules/agent-learning.mdc`.
+When working in this workspace (the umbrella workspace root), read the repository-root `MEMORY.md` before starting work. It is a local pointer to the workspace memory ledger `memory/repos/wdh/MEMORY.md`; write repository-scoped conclusions back to that ledger. Memory rules: workspace `.cursor/rules/agent-learning.mdc`.
