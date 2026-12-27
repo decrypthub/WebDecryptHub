@@ -2,7 +2,7 @@
 
 面向 **AI Agent** 的独立浏览器取证与逆向分析 MCP / CLI 运行时（当前 **v0.4.0**）——将浏览器控制、全量抓包、请求发起栈、脚本源码检索、真实断点调试、指纹与反调试观测等能力完整交给 AI Agent，可直接接入 Claude Code、Codex、Cursor 或任何支持 stdio MCP 的 Agent 客户端。
 
-WDH = 可替换 Chromium 内核（系统 Chrome/Edge 或可选 CloakBrowser）+ 浏览器控制/抓包/调试能力 + stdio MCP / CLI + 官方逆向分析 Skill（[`skill/web-reverse/SKILL.md`](skill/web-reverse/SKILL.md)）。同家族移动端运行时分析项目：[AndroidDecryptHub (ADH)](https://github.com/decrypthub/AndroidDecryptHub) · [IOSDecryptHub (IDH)](https://github.com/decrypthub/IOSDecryptHub)。
+WDH = 可替换 Chromium 内核（系统 Chrome/Edge 或可选 CloakBrowser）+ 浏览器控制/抓包/调试能力 + stdio MCP / CLI + 官方逆向分析 Skill（[`skill/web-reverse/SKILL.md`](skill/web-reverse/SKILL.md)）。同家族项目：[DecryptHub 官网](https://decrypthub.com/) · [Telegram 交流群](https://t.me/decrypthubteam) · [AndroidDecryptHub (ADH)](https://github.com/decrypthub/AndroidDecryptHub) · [IOSDecryptHub (IDH)](https://github.com/decrypthub/IOSDecryptHub)。
 
 ## 快速开始
 
@@ -105,3 +105,9 @@ MCP 客户端负责审批工具操作。`--root` 限定输出文件，不是操�
 ## 桌面 Agent 的命令行兼容
 
 `wdh status --json --browser system` 只探测本机内核文件，并返回版本化的 `connections` / `targets` 状态格式；它不会打开浏览器，也不会把“安装了内核”报告为“浏览器在线”。`browser.state: not-observed` 明确表示没有观测别的进程中的页面。`wdh tools --json` 离线返回默认工具及参数 schema，加上 `--group debugger` 会一并列出调试器工具及参数 schema。这两条查询都无需安装或打开浏览器。实际导航、抓包和调试继续使用每个 Agent 独立的持久 stdio MCP 连接，避免一次性命令丢失浏览器上下文。
+
+## DecryptHub 生态
+
+- [DecryptHub 官网](https://decrypthub.com/) · [GitHub 组织](https://github.com/decrypthub) · [Telegram 交流群](https://t.me/decrypthubteam)
+- [AndroidDecryptHub (ADH)](https://github.com/decrypthub/AndroidDecryptHub)
+- [IOSDecryptHub (IDH)](https://github.com/decrypthub/IOSDecryptHub) · [IOSDecryptHubTrollStore（巨魔版）](https://github.com/decrypthub/IOSDecryptHubTrollStore)
