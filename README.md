@@ -1,5 +1,7 @@
 # WebDecryptHub (WDH)
 
+**中文** | [English](README.en.md)
+
 ![Version](https://img.shields.io/badge/version-v0.4.0-1f6feb)
 ![Node](https://img.shields.io/badge/node-%3E%3D24-3ddc84)
 ![License](https://img.shields.io/badge/license-MIT-blue)
