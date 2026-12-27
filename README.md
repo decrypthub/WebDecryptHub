@@ -110,4 +110,4 @@ MCP 客户端负责审批工具操作。`--root` 限定输出文件，不是操�
 
 - [DecryptHub 官网](https://decrypthub.com/) · [GitHub 组织](https://github.com/decrypthub) · [Telegram 交流群](https://t.me/decrypthubteam)
 - [AndroidDecryptHub (ADH)](https://github.com/decrypthub/AndroidDecryptHub)
-- [IOSDecryptHub (IDH)](https://github.com/decrypthub/IOSDecryptHub) · [IOSDecryptHubTrollStore（巨魔版）](https://github.com/decrypthub/IOSDecryptHubTrollStore)
+- [IOSDecryptHub (IDH)](https://github.com/decrypthub/IOSDecryptHub) · [IOSDecryptHubTrollStore（巨魔版，已归档停止维护）](https://github.com/decrypthub/IOSDecryptHubTrollStore)
