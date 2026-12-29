@@ -53,8 +53,10 @@
     "src",
     "!src/vendor/core-build/tests",
     "!src/vendor/core-build/scripts",
+    "skill",
     "component.json",
     "README.md",
+    "README.en.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "SOURCE_PROVENANCE.md"

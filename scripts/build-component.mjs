@@ -40,10 +40,12 @@ function copy(source, target, relative) {
 }
 for (const item of [
   'src',
+  'skill',
   'node_modules',
   'LICENSE',
   'THIRD_PARTY_NOTICES.md',
   'README.md',
+  'README.en.md',
   'SOURCE_PROVENANCE.md',
   'package.json',
   'package-lock.json',
